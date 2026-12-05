@@ -6,7 +6,7 @@ import { citasDeHoy, teToca, type FilaTeToca } from "@/lib/inicio";
 import { esEjemplo } from "@/lib/negocio";
 import type { Bd } from "@/lib/tipos";
 import type { Sustantivo } from "@/lib/vocabulario";
-import { DialogoAltaCliente } from "./alta-cliente";
+import { abrirAltaCliente, DialogoAltaCliente } from "./alta-cliente";
 import { Avisos, type AvisoTeToca } from "./avisos";
 import { DialogoCierre } from "./cierre";
 import { confirmar, Confirmaciones } from "./confirmaciones";
