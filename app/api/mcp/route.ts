@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 
 function autorizado(request: Request): boolean {
   const tokenEsperado = process.env.MCP_TOKEN?.trim();
-  if (!tokenEsperado) return true; // En local sin MCP_TOKEN se permite acceso directo
+  const enServidor = Boolean(process.env.CRM_DOMINIO?.trim());
+  if (!tokenEsperado) return !enServidor; // En modo servidor exige MCP_TOKEN; en local sin token permite acceso directo
   const auth = request.headers.get("authorization");
   return auth === `Bearer ${tokenEsperado}`;
 }

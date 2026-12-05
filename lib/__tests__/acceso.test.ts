@@ -157,6 +157,9 @@ describe("modo servidor: superficie pública", () => {
     pet({ ruta: "/webhook" }),
     pet({ ruta: "/webhook", metodo: "POST" }),
     pet({ ruta: "/api/whatsapp/webhook", metodo: "POST" }),
+    pet({ ruta: "/api/mcp" }),
+    pet({ ruta: "/api/mcp", metodo: "POST", tipo: "application/json" }),
+    pet({ ruta: "/api/mcp", metodo: "DELETE" }),
     pet({ ruta: "/api/estado", consulta: "?solo=firma" }),
     pet({ ruta: "/entrar" }),
     escritura({ ruta: "/api/sesion" }),
@@ -251,6 +254,17 @@ describe("modo servidor: escrituras", () => {
   it("el webhook no pide Origin ni JSON", () => {
     expect(sinSesion(pet({ ruta: "/webhook", metodo: "POST", origen: null, tipo: null }))).toEqual({ tipo: "pasa" });
   });
+  it("/api/mcp permite clientes externos sin Origin ni sesión, pero exige host del dominio y bloquea otro Origin", () => {
+    expect(sinSesion(pet({ ruta: "/api/mcp", metodo: "POST", origen: null, tipo: "application/json" }))).toEqual({ tipo: "pasa" });
+    expect(sinSesion(pet({ ruta: "/api/mcp", metodo: "DELETE", origen: null, tipo: null }))).toEqual({ tipo: "pasa" });
+    expect(sinSesion(pet({ ruta: "/api/mcp", metodo: "POST", origen: "https://otro.prueba.test", tipo: "application/json" }))).toEqual(prohibido);
+    expect(sinSesion(pet({ ruta: "/api/mcp", metodo: "POST", sitio: "cross-site", tipo: "application/json" }))).toEqual(prohibido);
+    expect(sinSesion(pet({ ruta: "/api/mcp", metodo: "POST", host: "otro.prueba.test", tipo: "application/json" }))).toEqual({
+      tipo: "respuesta",
+      status: 404,
+      cuerpo: "No encontrado",
+    });
+  });
 });
 
 describe("modo servidor: sin sesión", () => {
@@ -321,6 +335,7 @@ describe("la lista pública es exactamente la de I21", () => {
       "POST /lead",
       "* /webhook",
       "* /api/whatsapp/webhook",
+      "* /api/mcp",
       "GET /api/estado?solo=firma",
       "GET /entrar",
       "POST /api/sesion",

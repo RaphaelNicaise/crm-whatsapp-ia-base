@@ -23,6 +23,7 @@ export type DecisionAcceso =
 
 const LOCALES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const PUBLICAS = new Set(["/webhook", "/api/whatsapp/webhook"]);
+const RUTA_MCP = "/api/mcp";
 
 const PASA: DecisionAcceso = { tipo: "pasa" };
 const NO_ENCONTRADO: DecisionAcceso = { tipo: "respuesta", status: 404, cuerpo: "No encontrado" };
@@ -61,7 +62,7 @@ function decidirLocal(p: PeticionAcceso): DecisionAcceso {
   if (deOtraWeb(p)) return PROHIBIDO;
   if (esEscritura(p.metodo)) {
     if (p.origen && !origenLocal(p.origen)) return PROHIBIDO;
-    if (!esJson(p.tipo)) return SIN_JSON;
+    if (!(p.ruta === RUTA_MCP && p.metodo === "DELETE") && !esJson(p.tipo)) return SIN_JSON;
   }
   return PASA;
 }
@@ -82,6 +83,7 @@ export const RUTAS_PUBLICAS_SERVIDOR: readonly string[] = [
   "POST /lead",
   "* /webhook",
   "* /api/whatsapp/webhook",
+  "* /api/mcp",
   "GET /api/estado?solo=firma",
   "GET /entrar",
   "POST /api/sesion",
@@ -126,10 +128,15 @@ function decidirServidor(p: PeticionAcceso, dominio: string, sesionValida?: (coo
   // 3. Lo mismo que en local: nada de /lead ni /api/* desde otra web.
   if (deOtraWeb(p)) return PROHIBIDO;
 
-  // 4. Escrituras: desde el propio dominio por https y en JSON.
+  // 4. Escrituras: desde el propio dominio por https y en JSON (clientes MCP externos no envían Origin).
   if (esEscritura(p.metodo)) {
-    if (p.origen !== `https://${dominio}`) return PROHIBIDO;
-    if (!esJson(p.tipo)) return SIN_JSON;
+    if (p.ruta === RUTA_MCP) {
+      if (p.origen && p.origen !== `https://${dominio}`) return PROHIBIDO;
+      if (p.metodo !== "DELETE" && !esJson(p.tipo)) return SIN_JSON;
+    } else {
+      if (p.origen !== `https://${dominio}`) return PROHIBIDO;
+      if (!esJson(p.tipo)) return SIN_JSON;
+    }
   }
 
   // 5. Lo público no mira la sesión.

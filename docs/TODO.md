@@ -10,21 +10,24 @@ Lista de funcionalidades, integraciones y mejoras técnicas planificadas para ev
 
 ---
 
-## 1. Servidor MCP (Model Context Protocol) — *Prioridad Alta*
+## 1. Servidor MCP (Model Context Protocol) — *Implementado en Base*
 Permitir gestionar el CRM, consultar leads, responder mensajes y ajustar el comportamiento del bot directamente desde **Claude Desktop, Cursor, Antigravity o cualquier agente compatible con MCP**.
 
-- [ ] Instalar `@modelcontextprotocol/sdk` y crear el servidor MCP (`lib/mcp/` o endpoint `/api/mcp` con autenticación Bearer Token).
-- [ ] **Tools de Lectura (CRM & Analítica):**
-  - [ ] `listar_leads`: Filtrar clientes por estado (`nuevo`, `visita`, `persona`, `cerrado`), fecha o búsqueda.
-  - [ ] `ver_conversacion`: Leer el historial completo de chat y datos extraídos de un cliente.
-  - [ ] `ver_agenda`: Consultar turnos reservados y huecos disponibles por rango de fechas.
-  - [ ] `ver_consumo_ia`: Consultar tokens gastados y costo acumulado en USD desde la tabla `consumo_ia` de Drizzle.
-- [ ] **Tools de Acción (Operación):**
-  - [ ] `responder_whatsapp`: Enviar un mensaje manual desde Claude al WhatsApp de un cliente.
+- [x] Instalar `@modelcontextprotocol/sdk` y crear el servidor MCP (`lib/mcp/server.ts` y endpoint `/api/mcp` con autenticación Bearer Token `MCP_TOKEN` y acceso habilitado en `lib/acceso.ts`).
+- [x] **Tools de Lectura (CRM & Analítica):**
+  - [x] `listar_leads`: Filtrar clientes por estado (`nuevo`, `conversacion`, `visita`, `persona`, `spam`) o usuario asignado.
+  - [x] `ver_conversacion`: Leer ficha, cita y el historial completo de chat de un cliente.
+  - [x] `ver_agenda`: Consultar turnos reservados y huecos disponibles.
+  - [x] `ver_consumo_ia`: Consultar tokens gastados y costo acumulado en USD desde la tabla `consumo_ia` de Drizzle.
+  - [x] `listar_productos` / `listar_ventas` / `listar_usuarios`.
+- [x] **Tools de Acción (Operación):**
+  - [x] `enviar_whatsapp`: Enviar un mensaje manual desde Claude al WhatsApp de un cliente (verificando `silenciadoEn`).
+  - [x] `asignar_lead`: Asignar un lead a un operador o dejarlo sin asignar.
+  - [x] `crear_producto` / `registrar_venta` (con descuento de stock).
   - [ ] `cambiar_etapa_lead`: Pasar un lead a humano, cerrarlo o devolverlo al asistente.
   - [ ] `agendar_o_anular_cita`: Crear, modificar o cancelar turnos en la agenda.
-- [ ] **Tools de Configuración del Bot:**
-  - [ ] `leer_instrucciones` / `actualizar_instrucciones`: Consultar y modificar `agente.md` en vivo mediante lenguaje natural.
+- [x] **Tools de Configuración del Bot:**
+  - [x] `leer_instrucciones` / `actualizar_instrucciones`: Consultar y modificar `agente.md` en vivo mediante escritura atómica (`escribirAgente`).
 
 ---
 

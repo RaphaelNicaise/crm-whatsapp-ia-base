@@ -1,6 +1,6 @@
 # CRM WhatsApp con IA — Estado Actual del Sistema
 
-> Última actualización: 2026-11-26 01:12
+> Última actualización: 2026-12-02 06:29
 
 ## Stack Tecnológico
 - **Framework:** Next.js 16.4 (App Router)
@@ -73,6 +73,12 @@
 - **API REST:** `GET /api/ventas?leadId=...`, `POST /api/ventas`.
 - **UI:** `cliente/widget-venta-lead.tsx` integrado en la ficha del lead (`cliente/ficha.tsx`) para cotizar productos y generar presupuestos con 1 clic.
 
-### 4. Visión Multimodal y Conciliación de Pagos
+### 6. Visión Multimodal y Conciliación de Pagos
 - **Módulo:** `lib/vision-comprobantes.ts`.
 - Validador y conciliador de comprobantes de transferencia bancaria por imagen/OCR para cotejar montos y referencias contra órdenes pendientes.
+
+### 7. Servidor MCP (Model Context Protocol)
+- **Endpoint HTTP Streamable Stateless:** `app/api/mcp/route.ts` (`GET`, `POST`, `DELETE`) autenticado con `Authorization: Bearer <MCP_TOKEN>` (obligatorio en modo servidor `CRM_DOMINIO`; permitido desde localhost en desarrollo local).
+- **Proxy / Control de acceso (`lib/acceso.ts`):** `/api/mcp` habilitado en `RUTAS_PUBLICAS_SERVIDOR` para clientes MCP externos sin cookie de sesión ni cabecera `Origin` de navegador, manteniendo validación de host y bloqueo cross-site.
+- **Herramientas (`lib/mcp/server.ts`):** `listar_leads`, `ver_conversacion`, `asignar_lead`, `ver_agenda`, `enviar_whatsapp` (verificando `silenciadoEn` en BD por teléfono), `listar_productos`, `crear_producto`, `listar_ventas`, `registrar_venta`, `ver_consumo_ia`, `leer_instrucciones`, `actualizar_instrucciones` (escritura atómica vía `escribirAgente`) y `listar_usuarios`.
+- **UI Configuración:** Pestaña **Servidor MCP** (`cliente/configuracion/mcp.tsx`) con endpoint, JSON listo para copiar y listado de las 13 herramientas.

@@ -6,7 +6,9 @@ import { BOTON } from "./controles";
 
 const MCP_TOOLS: { nombre: string; categoria: string; descripcion: string }[] = [
   { nombre: "listar_leads", categoria: "Clientes", descripcion: "Lista clientes filtrados por estado o operador asignado." },
+  { nombre: "ver_conversacion", categoria: "Clientes", descripcion: "Lee la ficha, cita y el historial completo de mensajes de un cliente." },
   { nombre: "asignar_lead", categoria: "Clientes", descripcion: "Asigna un cliente a un operador específico del equipo." },
+  { nombre: "ver_agenda", categoria: "Agenda", descripcion: "Consulta los turnos reservados y los próximos huecos libres." },
   { nombre: "enviar_whatsapp", categoria: "WhatsApp", descripcion: "Envía un mensaje manual por WhatsApp (respetando bajas)." },
   { nombre: "listar_productos", categoria: "Catálogo", descripcion: "Consulta productos y servicios por categoría, búsqueda o estado." },
   { nombre: "crear_producto", categoria: "Catálogo", descripcion: "Crea un nuevo producto o servicio con precio y stock." },
@@ -14,7 +16,7 @@ const MCP_TOOLS: { nombre: string; categoria: string; descripcion: string }[] = 
   { nombre: "registrar_venta", categoria: "Ventas", descripcion: "Registra una nueva venta descontando stock automáticamente." },
   { nombre: "ver_consumo_ia", categoria: "IA", descripcion: "Consulta tokens consumidos y gasto acumulado en USD del mes." },
   { nombre: "leer_instrucciones", categoria: "IA", descripcion: "Lee las instrucciones activas actuales del asistente virtual." },
-  { nombre: "actualizar_instrucciones", categoria: "IA", descripcion: "Actualiza las instrucciones activas del asistente virtual." },
+  { nombre: "actualizar_instrucciones", categoria: "IA", descripcion: "Actualiza de forma atómica las instrucciones activas del asistente virtual." },
   { nombre: "listar_usuarios", categoria: "Equipo", descripcion: "Lista los operadores y administradores registrados." },
 ];
 

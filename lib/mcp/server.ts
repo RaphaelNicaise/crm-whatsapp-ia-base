@@ -1,12 +1,20 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { huecosLibres } from "../agenda";
+import { leerReservas } from "../bd";
+import { configuracionActiva } from "../configuracion-servidor";
 import { obtenerConsumoMesActual } from "../db/repositorios/consumo.repo";
-import { asignarLeadUsuario, listarLeadsDrizzle } from "../db/repositorios/leads.repo";
+import {
+  asignarLeadUsuario,
+  buscarLeadPorTelefono,
+  listarLeadsDrizzle,
+  obtenerConversacionLead,
+} from "../db/repositorios/leads.repo";
 import { crearProducto, listarProductos } from "../db/repositorios/productos.repo";
 import { listarUsuarios } from "../db/repositorios/usuarios.repo";
 import { crearVenta, listarVentas } from "../db/repositorios/ventas.repo";
+import { escribirAgente, rutaAgente } from "../perfil";
 import { enviarTexto } from "../whatsapp";
 
 /**
@@ -82,13 +90,47 @@ export function crearServidorMcp(): McpServer {
   );
 
   server.tool(
+    "ver_conversacion",
+    "Lee los datos, la cita asignada y el historial de mensajes de un cliente/lead.",
+    {
+      leadId: z.string().min(1).describe("ID del lead"),
+      limiteMensajes: z.number().int().min(1).max(200).optional().describe("Cantidad máxima de mensajes"),
+    },
+    async ({ leadId, limiteMensajes }) => {
+      const datos = await obtenerConversacionLead(leadId, limiteMensajes);
+      return {
+        content: [
+          {
+            type: "text",
+            text: datos ? JSON.stringify(datos, null, 2) : `No se encontró el lead ${leadId}.`,
+          },
+        ],
+      };
+    },
+  );
+
+  server.tool(
+    "ver_agenda",
+    "Consulta los turnos reservados y los próximos huecos libres de la agenda.",
+    {
+      limiteHuecos: z.number().int().min(1).max(100).optional().describe("Cantidad máxima de huecos libres"),
+    },
+    async ({ limiteHuecos }) => {
+      const [reservas, { config }] = await Promise.all([leerReservas(), configuracionActiva()]);
+      const huecos = huecosLibres(reservas, new Date(), config.calendario, limiteHuecos ?? 30);
+      return {
+        content: [{ type: "text", text: JSON.stringify({ reservas, huecosLibres: huecos }, null, 2) }],
+      };
+    },
+  );
+
+  server.tool(
     "leer_instrucciones",
     "Lee las instrucciones activas del asistente virtual (agente.md).",
     {},
     async () => {
-      const ruta = path.join(/*turbopackIgnore: true*/ process.cwd(), "agente.md");
       try {
-        const texto = readFileSync(ruta, "utf8");
+        const texto = await readFile(rutaAgente(), "utf8");
         return { content: [{ type: "text", text: texto }] };
       } catch {
         return { content: [{ type: "text", text: "No se encontró el archivo agente.md." }] };
@@ -98,15 +140,19 @@ export function crearServidorMcp(): McpServer {
 
   server.tool(
     "actualizar_instrucciones",
-    "Reemplaza las instrucciones activas del asistente virtual en agente.md.",
+    "Reemplaza de forma atómica las instrucciones activas del asistente virtual en agente.md.",
     {
       instrucciones: z.string().min(50).describe("Contenido completo en Markdown de agente.md"),
     },
     async ({ instrucciones }) => {
-      const ruta = path.join(/*turbopackIgnore: true*/ process.cwd(), "agente.md");
-      writeFileSync(ruta, instrucciones, "utf8");
+      const perfil = await escribirAgente(instrucciones);
       return {
-        content: [{ type: "text", text: "Instrucciones de agente.md actualizadas correctamente." }],
+        content: [
+          {
+            type: "text",
+            text: `Instrucciones de agente.md actualizadas correctamente (${perfil.nombre}, hash ${perfil.hash}).`,
+          },
+        ],
       };
     },
   );
@@ -119,8 +165,7 @@ export function crearServidorMcp(): McpServer {
       mensaje: z.string().min(1).max(4000).describe("Texto del mensaje a enviar"),
     },
     async ({ telefono, mensaje }) => {
-      const leads = await listarLeadsDrizzle({ limite: 100 });
-      const encontrado = leads.find((l) => l.telefono === telefono);
+      const encontrado = await buscarLeadPorTelefono(telefono);
       if (encontrado?.silenciadoEn) {
         return {
           content: [{ type: "text", text: "El cliente solicitó no recibir más mensajes (baja/silencio activo)." }],
