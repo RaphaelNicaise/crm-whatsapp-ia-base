@@ -802,18 +802,13 @@ describe("/api/claves: los códigos de Meta se guardan uno a uno", () => {
     expect(await guardadas()).toMatchObject({ WHATSAPP_TOKEN: true, META_APP_SECRET: true });
   });
 
-  it("el token de ngrok: se guarda si el túnel se abre; una clave mala, no", async () => {
+  it("el token de ngrok se guarda, pero ya no hay túnel que abrir", async () => {
     vi.stubEnv("BD_LOCAL", "");
     vi.stubEnv("CRM_URL_PUBLICA", undefined);
-    ngrok.forward.mockReset();
-    ngrok.forward.mockRejectedValueOnce(Object.assign(new Error("authentication failed ERR_NGROK_105"), { errorCode: "ERR_NGROK_105" }));
-    const mala = await pegar("NGROK_AUTHTOKEN", "ngrok-de-prueba-1");
-    expect(mala.status).toBe(400);
-    expect(mala.json).toMatchObject({ ok: false, codigo: "ngrok.token", error: "Esa clave de ngrok no vale. Cópiala de dashboard.ngrok.com → Your Authtoken." });
-    expect((await guardadas()).NGROK_AUTHTOKEN).toBe(false);
-    ngrok.forward.mockResolvedValueOnce({ url: () => "https://mi-crm.ngrok.app", close: vi.fn(async () => {}) });
-    const buena = await pegar("NGROK_AUTHTOKEN", "ngrok-de-prueba-1");
-    expect(buena).toEqual({ status: 200, json: { ok: true, terminaEn: "…ba-1", nota: "Túnel abierto: los mensajes llegan a este ordenador" } });
+    const r = await pegar("NGROK_AUTHTOKEN", "ngrok-de-prueba-1");
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ ok: false, guardada: true });
+    expect(ngrok.forward).not.toHaveBeenCalled();
     expect((await guardadas()).NGROK_AUTHTOKEN).toBe(true);
   });
 

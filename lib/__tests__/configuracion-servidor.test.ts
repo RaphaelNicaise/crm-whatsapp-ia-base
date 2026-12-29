@@ -48,6 +48,9 @@ vi.mock("../meta", async (importOriginal) => {
   return { ...real, numeroDelNegocio: vi.fn(() => null) };
 });
 
+// Impiden escribir quitando el permiso a la carpeta, y Windows no hace caso a chmod en una carpeta.
+const siHayPermisos = it.skipIf(process.platform === "win32");
+
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const GOLDEN_REFORMAS = fs.readFileSync(path.join(AQUI, "..", "__golden__", "entrada-reformas.md"), "utf8");
 const GOLDEN_INMOBILIARIA = fs.readFileSync(path.join(AQUI, "..", "__golden__", "entrada-inmobiliaria.md"), "utf8");
@@ -199,7 +202,7 @@ describe("caché", () => {
   it("una lectura que empezó antes de una escritura se descarta", async () => {
     let soltar = () => {};
     const puerta = new Promise<void>((r) => (soltar = r));
-    const real = (await vi.importActual<typeof import("../bd")>("./bd")).leerConfiguracionGuardada;
+    const real = (await vi.importActual<typeof import("../bd")>("../bd")).leerConfiguracionGuardada;
     leerGuardada.mockImplementationOnce(async () => {
       const vieja = await real();
       await puerta;
@@ -249,7 +252,7 @@ describe("perfil", () => {
     log.mockRestore();
   });
 
-  it("escribirAgente escribe entero o nada", async () => {
+  siHayPermisos("escribirAgente escribe entero o nada", async () => {
     const nuevo = PRESETS_TEXTO.inmobiliaria;
     const perfil = await escribirAgente(nuevo);
     expect(perfil.id).toBe("inmobiliaria");
@@ -399,7 +402,7 @@ describe("guardar", () => {
     expect(leerAgente()).toBe(PRESETS_TEXTO.reformas);
   });
 
-  it("un error al escribir no nombra ningún archivo", async () => {
+  siHayPermisos("un error al escribir no nombra ningún archivo", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     fs.chmodSync(dir, 0o555);
     const e = await errorDe(guardarPrompt(PRESETS_TEXTO.reformas.replace("amables", "cercanas"), hashTexto(PRESETS_TEXTO.reformas)));
@@ -456,7 +459,7 @@ describe("cambiarDeNegocio", () => {
     expect((await cambiarDeNegocio({ nuevo: { nombre: "Inmobiliaria", base: "inmobiliaria" } })).activa.perfil.id).toBe("inmobiliaria-2");
   });
 
-  it("si falla la escritura, la configuración queda coherente", async () => {
+  siHayPermisos("si falla la escritura, la configuración queda coherente", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     await guardarCambios("estudio-de-reformas", { cambios: { negocio: { lema: "Sin sustos" } } });
     fs.chmodSync(dir, 0o555);

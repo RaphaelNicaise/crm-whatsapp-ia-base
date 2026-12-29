@@ -163,7 +163,8 @@ describe("guardarClave", () => {
   it("deja el archivo con permisos 600", async () => {
     writeFileSync(archivo, "OTRA=1\n", { mode: 0o644 });
     expect((await guardarClave("NGROK_AUTHTOKEN", "ngrok-123456")).ok).toBe(true);
-    expect(statSync(archivo).mode & 0o777).toBe(0o600);
+    // Windows no tiene estos permisos.
+    if (process.platform !== "win32") expect(statSync(archivo).mode & 0o777).toBe(0o600);
   });
 
   it("actualiza process.env al momento y no toca otras variables", async () => {
@@ -223,7 +224,8 @@ describe("borrarClave", () => {
     await borrarClave("NGROK_AUTHTOKEN");
     expect(leer()).toBe("# nota\nOTRA=1\n");
     expect(process.env.NGROK_AUTHTOKEN).toBeUndefined();
-    expect(statSync(archivo).mode & 0o777).toBe(0o600);
+    // Windows no tiene estos permisos.
+    if (process.platform !== "win32") expect(statSync(archivo).mode & 0o777).toBe(0o600);
   });
 });
 
