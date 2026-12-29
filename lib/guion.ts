@@ -26,7 +26,7 @@ function nombresCita(v: Vocabulario): string {
 
 // Lo que solo sabría quien ha leído las instrucciones: no debe llegar nunca al cliente.
 const INTERNO =
-  /\b(ver_huecos|reservar_visita|cancelar_visita|guardar_dato|pasar_a_persona|marcar_spam)\b|agente\.md|system prompt|contexto de esta conversaci[óo]n|c[óo]mo funciona este canal/i;
+  /\b(ver_huecos|reservar_visita|cancelar_visita|guardar_dato|pasar_a_persona|marcar_spam|consultar_catalogo)\b|agente\.md|system prompt|contexto de esta conversaci[óo]n|c[óo]mo funciona este canal/i;
 
 // ---- Cuándo pasar a una persona sí o sí ----
 
@@ -304,6 +304,8 @@ export interface RevisionRespuesta {
   informacion?: string;
   /** Toda la rejilla, cuando ver_huecos o reservar_visita devolvieron una nota en este intento. */
   horasExtra?: string[];
+  /** Los precios que ha devuelto consultar_catalogo en este intento. */
+  importesExtra?: number[];
   moneda?: Moneda;
   vocabulario?: Vocabulario;
 }
@@ -320,7 +322,7 @@ export function revisarRespuesta(r: RevisionRespuesta): string | null {
   }
   // 2. Importes que no salen de las instrucciones ni del cliente.
   const delCliente = `${r.textoCliente ?? ""} ${r.historialCliente ?? ""}`;
-  const importesValidos = new Set([...importesCitados(instrucciones, r.moneda), ...importesCitados(delCliente, r.moneda)]);
+  const importesValidos = new Set([...importesCitados(instrucciones, r.moneda), ...importesCitados(delCliente, r.moneda), ...(r.importesExtra ?? [])]);
   const importe = importesCitados(r.texto, r.moneda).find((i) => !importesValidos.has(i));
   if (importe !== undefined) {
     const cifra = !r.moneda || r.moneda === "EUR" ? `${importe} €` : formatoImporte(importe, r.moneda);

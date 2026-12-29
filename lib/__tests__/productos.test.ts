@@ -1,38 +1,36 @@
-import { describe, it, expect } from "vitest";
-import {
-  listarProductosMemoria,
-  crearProductoMemoria,
-  actualizarStockMemoria,
-  reiniciarProductosMemoria,
-} from "../db/repositorios/productos";
+import { beforeEach, describe, expect, it } from "vitest";
+import { contarLeads } from "../bd";
+import { db, productos } from "../db";
+import { actualizarProducto, crearProducto, eliminarProducto, listarProductos } from "../db/repositorios/productos.repo";
 
-describe("Repositorio de Productos", () => {
-  it("crea un producto con stock y precio válido", async () => {
-    reiniciarProductosMemoria();
-    const prod = await crearProductoMemoria({
-      id: "prod-1",
-      nombre: "Tirante Pino 2x4",
-      precio: 1500,
-      stock: 20,
-      activo: true,
-      sku: "PINO-24",
-      categoria: "Madera",
-      descripcion: "Madera de primera calidad",
-    });
+beforeEach(async () => {
+  await contarLeads(); // crea las tablas
+  await db.delete(productos);
+});
 
-    expect(prod.id).toBe("prod-1");
-    expect(prod.precio).toBe(1500);
-    expect(prod.stock).toBe(20);
+describe("repositorio de productos", () => {
+  it("crea un producto y lo devuelve igual al leerlo, con las fechas como número", async () => {
+    const p = await crearProducto({ nombre: " Tirante Pino 2x4 ", precio: 1500.4, stock: 20, sku: "PINO-24", descripcion: "De primera calidad" });
+    expect(p).toMatchObject({ nombre: "Tirante Pino 2x4", precio: 1500, stock: 20, categoria: "General", activo: true });
+    expect(await listarProductos()).toEqual([p]);
+    expect(typeof p.creadoEn).toBe("number");
   });
 
-  it("filtra productos por búsqueda textual", async () => {
-    const lista = await listarProductosMemoria({ busqueda: "Tirante" });
-    expect(lista.length).toBeGreaterThan(0);
-    expect(lista[0].nombre).toContain("Tirante");
+  it("busca en nombre, sku, descripción y categoría, sin mirar mayúsculas", async () => {
+    await crearProducto({ nombre: "Tirante", precio: 1, sku: "PINO-24", descripcion: "Seco", categoria: "Madera" });
+    await crearProducto({ nombre: "Chapa", precio: 1, categoria: "Techos" });
+    for (const buscar of ["tirante", "pino-2", "SECO", "madera"]) {
+      expect((await listarProductos({ buscar })).map((p) => p.nombre), buscar).toEqual(["Tirante"]);
+    }
+    expect(await listarProductos({ buscar: "_" })).toEqual([]);
   });
 
-  it("actualiza el stock descontando unidades vendidas", async () => {
-    const actualizado = await actualizarStockMemoria("prod-1", -5);
-    expect(actualizado.stock).toBe(15);
+  it("edita, redondea el precio, filtra los inactivos y borra", async () => {
+    const p = await crearProducto({ nombre: "Tirante", precio: 100 });
+    expect(await actualizarProducto(p.id, { precio: 99.6, activo: false })).toMatchObject({ precio: 100, activo: false });
+    expect(await listarProductos({ soloActivos: true })).toEqual([]);
+    expect(await actualizarProducto("no-existe", { precio: 1 })).toBeNull();
+    expect(await eliminarProducto(p.id)).toBe(true);
+    expect(await eliminarProducto(p.id)).toBe(false);
   });
 });

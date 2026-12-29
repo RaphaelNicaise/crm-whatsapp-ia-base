@@ -182,7 +182,7 @@ export function crearServidorMcp(): McpServer {
     "listar_productos",
     "Lista el catálogo de productos y servicios del negocio filtrados opcionalmente.",
     {
-      buscar: z.string().optional().describe("Texto a buscar en nombre, SKU o descripción"),
+      buscar: z.string().optional().describe("Texto a buscar en nombre, SKU, descripción o categoría"),
       categoria: z.string().optional().describe("Filtrar por categoría"),
       soloActivos: z.boolean().optional().describe("Si true, solo muestra productos activos"),
     },

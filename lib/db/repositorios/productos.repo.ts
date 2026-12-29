@@ -15,8 +15,11 @@ export async function listarProductos(filtros?: {
     condiciones.push(eq(productos.categoria, filtros.categoria));
   }
   if (filtros?.buscar?.trim()) {
-    const q = `%${filtros.buscar.trim()}%`;
-    condiciones.push(or(ilike(productos.nombre, q), ilike(productos.sku, q), ilike(productos.descripcion, q)));
+    // «%» y «_» son texto de quien busca, no comodines.
+    const q = `%${filtros.buscar.trim().replace(/[\\%_]/g, "\\$&")}%`;
+    condiciones.push(
+      or(ilike(productos.nombre, q), ilike(productos.sku, q), ilike(productos.descripcion, q), ilike(productos.categoria, q)),
+    );
   }
 
   return db
@@ -68,6 +71,8 @@ export async function actualizarProducto(
     .update(productos)
     .set({
       ...cambios,
+      // La columna es entera, igual que al crearlo.
+      ...(cambios.precio !== undefined ? { precio: Math.round(cambios.precio) } : {}),
       actualizadoEn: Date.now(),
     })
     .where(eq(productos.id, id))

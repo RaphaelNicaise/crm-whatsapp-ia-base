@@ -5,7 +5,8 @@ import { isStepCount, tool, ToolLoopAgent, type LanguageModel, type LanguageMode
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db, consumoIa } from "./db";
-import { listarProductosMemoria } from "./db/repositorios/productos";
+import { listarProductos } from "./db/repositorios/productos.repo";
+import { logError } from "./log";
 import { costeUsd } from "./precios";
 import {
   buscarFicha,
@@ -33,11 +34,20 @@ import { cap, formas, nombresInternos, normalizarClave, seccionesDelPrompt, type
 // decide el código: las herramientas trabajan sobre una copia del estado y devuelven mutaciones.
 // Si la ejecución se cancela, no queda ningún rastro.
 
+/** Lo que ve el asistente del catálogo: los mismos productos que el panel, solo los activos. */
 export async function ejecutarConsultaCatalogo(args: { termino?: string }) {
-  const lista = await listarProductosMemoria({
-    busqueda: args.termino,
-    soloActivos: true,
-  });
+  let lista: Awaited<ReturnType<typeof listarProductos>>;
+  try {
+    lista = await listarProductos({ buscar: args.termino, soloActivos: true });
+  } catch (error) {
+    // Sin respuesta de la base de datos no se sabe si hay productos: no puede sonar a «no tenemos».
+    logError("al consultar el catálogo", error);
+    return {
+      encontrados: [],
+      error: true,
+      mensaje: "No se ha podido consultar el catálogo. No digas que no hay productos ni des precios: di que ahora mismo no puedes comprobarlo.",
+    };
+  }
 
   if (lista.length === 0) {
     return {
@@ -194,6 +204,8 @@ interface Intento extends SalidaAgente {
   validas: Hueco[];
   /** ver_huecos o reservar_visita devolvieron una nota: puede citar cualquier hora de la rejilla. */
   notaDevuelta: boolean;
+  /** Los precios que ha devuelto consultar_catalogo: son los de la base de datos y se pueden dar. */
+  preciosCatalogo: number[];
 }
 
 async function intento(entrada: EntradaAgente, recordatorio?: string): Promise<Intento> {
@@ -218,6 +230,7 @@ async function intento(entrada: EntradaAgente, recordatorio?: string): Promise<I
   let spam = false;
   let notaDevuelta = false;
   let persona: string | undefined;
+  const preciosCatalogo: number[] = [];
 
   const ofrecer = (huecos: Hueco[]): Hueco[] => {
     ofrecidos = juntarOfrecidos(huecos, ofrecidos);
@@ -392,7 +405,9 @@ async function intento(entrada: EntradaAgente, recordatorio?: string): Promise<I
           termino: z.string().describe("Palabra clave, nombre o categoría del producto que busca el cliente"),
         }),
         execute: async ({ termino }) => {
-          return await ejecutarConsultaCatalogo({ termino });
+          const consulta = await ejecutarConsultaCatalogo({ termino });
+          preciosCatalogo.push(...consulta.encontrados.map((p) => p.precio));
+          return consulta;
         },
       }),
     },
@@ -431,9 +446,9 @@ async function intento(entrada: EntradaAgente, recordatorio?: string): Promise<I
   if (spam && persona !== undefined) {
     const sinPase = mutaciones.filter((m) => !(m.t === "estado" && m.estado === "persona"));
     const sinAviso = eventos.filter((e) => !e.startsWith("⚠ PASADO A PERSONA"));
-    return { texto, mutaciones: sinPase, eventos: sinAviso, uso, reservo, cancelo, pasoAPersona: true, spam, validas, notaDevuelta };
+    return { texto, mutaciones: sinPase, eventos: sinAviso, uso, reservo, cancelo, pasoAPersona: true, spam, validas, notaDevuelta, preciosCatalogo };
   }
-  return { texto, mutaciones, eventos, persona, uso, reservo, cancelo, pasoAPersona: persona !== undefined, spam, validas, notaDevuelta };
+  return { texto, mutaciones, eventos, persona, uso, reservo, cancelo, pasoAPersona: persona !== undefined, spam, validas, notaDevuelta, preciosCatalogo };
 }
 
 /** Un error de después de llamar al modelo lleva lo que ha gastado esa llamada. */
@@ -509,6 +524,7 @@ export async function ejecutarAgente(entrada: EntradaAgente): Promise<SalidaAgen
           instrucciones: entrada.instrucciones,
           informacion,
           horasExtra: salida.notaDevuelta ? todasLasHoras(cfg.calendario) : [],
+          importesExtra: salida.preciosCatalogo,
           moneda: cfg.moneda,
           vocabulario: cfg.vocabulario,
         }) ??
