@@ -1,6 +1,6 @@
 # Roadmap y Features Pendientes (`TODO`)
 
-> **Completado recientemente:** Módulo de Catálogo de Productos, Control de Stock, Cotizaciones, Gestión de Ventas y Validador de Comprobantes por IA (migrado a `docs/FEATURES.md`).
+> **Completado recientemente:** Módulo de Catálogo de Productos, Control de Stock, Cotizaciones, Gestión de Ventas (migrado a `docs/FEATURES.md`).
 
 
 
@@ -42,6 +42,7 @@ Ya tenemos el backend con OpenAI, Gemini, Claude y la tabla `consumo_ia` en Driz
 ---
 
 ## 3. Automatizaciones y Canales de Notificación
+- [ ] **Comprobantes de pago por WhatsApp:** Leer con IA la imagen del cliente y proponer el cobro en la ficha. Una captura se falsifica con facilidad: que lo confirme una persona antes de marcar la venta como pagada.
 - [ ] **Alertas por Telegram Bot:** Enviar aviso gratuito al celular del comercial/dueño cuando un cliente pasa a *"Te toca a ti"* (alternativa sin costo a la plantilla paga de WhatsApp).
 - [ ] **Recordatorios automáticos pre-cita:** Job programado (24h o 2h antes del turno) enviando plantilla de confirmación por WhatsApp para reducir ausencias.
 - [ ] **Sincronización con Google Calendar:** Reflejar automáticamente los turnos agendados por la IA en el calendario de Google del cliente y bloquear horarios ocupados manualmente.

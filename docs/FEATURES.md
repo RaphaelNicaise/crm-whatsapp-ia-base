@@ -84,9 +84,10 @@ Este documento detalla todas las funcionalidades, integraciones, módulos técni
 ## 5. Base de Datos, Infraestructura y Seguridad
 
 * **PostgreSQL 17 + Drizzle ORM:**
-  * Schema tipado completo en `lib/db/schema.ts` con 13 tablas (`leads`, `mensajes`, `visitas`, `notas`, `tareas`, `actividad`, `proyectos`, `mensajes_procesados`, `ajustes`, `consumo_ia`, `productos`, `ventas`, `lineas_venta`) y migraciones en `drizzle/`.
-  * Compatible con PostgreSQL en Docker, Supabase o Neon (`DATABASE_URL` / `SUPABASE_DB_URL`), además de respaldo local embebido (`PGlite`).
-  * Comandos incluidos: `pnpm run db:push`, `pnpm run db:studio`, `pnpm run db:generate`.
+  * Schema tipado completo en `lib/db/schema.ts` con 14 tablas (`usuarios`, `leads`, `mensajes`, `visitas`, `notas`, `tareas`, `actividad`, `proyectos`, `mensajes_procesados`, `ajustes`, `consumo_ia`, `productos`, `ventas`, `lineas_venta`) y migraciones en `drizzle/`.
+  * Compatible con PostgreSQL en Docker, Supabase o Neon (`DATABASE_URL` / `SUPABASE_DB_URL`), `PGlite` solo se usa en las pruebas (`BD_LOCAL`).
+  * Comandos incluidos: `pnpm run db:generate`, `pnpm run db:migrate`, `pnpm run db:push`, `pnpm run db:studio`.
+  * El CRM crea y completa sus tablas solo al arrancar (`lib/bd.ts`): no hace falta aplicar las migraciones. Quien prefiera llevarlas a mano puede usar `db:migrate`, también sobre una base que ya creó el CRM. No uses `db:push` con datos reales: puede proponer vaciar tablas.
 * **Exportación y Backups:**
   * Exportación de leads a Excel/CSV desde Ajustes (`app/api/exportar/route.ts`).
   * Copias de seguridad automáticas diarias en carpeta `copias/` (`lib/copias.ts`).
@@ -104,18 +105,19 @@ Este documento detalla todas las funcionalidades, integraciones, módulos técni
 
 ## 6. Catálogo de Productos, Cotizaciones y Ventas Conversacionales
 
-* **Catálogo de Productos y Control de Stock (`lib/db/repositorios/productos.ts`):**
+* **Catálogo de Productos y Control de Stock (`lib/db/repositorios/productos.repo.ts`):**
   * Tabla `productos` tipada con ID, nombre, SKU, categoría, precio, stock y estado activo.
   * Búsqueda ágil textual de artículos y actualización atómica de existencias.
   * API REST: `GET /api/productos`, `POST /api/productos`.
-* **Cotizaciones y Gestión de Ventas (`lib/db/repositorios/ventas.ts`):**
+* **Cotizaciones y Gestión de Ventas (`lib/db/repositorios/ventas.repo.ts`):**
   * Tablas `ventas` y `lineas_venta` vinculadas al lead con estados (`borrador`, `pendiente_pago`, `pagada`, `cancelada`), cálculo automático de totales y líneas de desglose.
+  * El stock se descuenta en la misma transacción que la venta. Sin stock suficiente la venta se rechaza; al cancelarla se devuelve.
   * API REST: `GET /api/ventas?leadId=...`, `POST /api/ventas`.
 * **Cotizador Rápido en Ficha del Lead (`cliente/widget-venta-lead.tsx`):**
   * Selector reactivo de productos integrado directamente en la ficha del lead (`cliente/ficha.tsx`).
   * Permite armar el pedido en 2 clics, calcular el total y confirmar la cotización de forma instantánea.
 * **Tool del Asistente IA (`consultar_catalogo` en `lib/agente.ts`):**
   * Capacidad determinista para que la IA consulte precios y existencias en tiempo real durante la charla en WhatsApp, respondiendo con datos vigentes sin alucinaciones.
-* **Validador Multimodal y Conciliación de Transferencias (`lib/vision-comprobantes.ts`):**
-  * Extracción y validación estructurada de comprobantes de pago por transferencia (monto, fecha, referencia bancaria) para conciliar automáticamente contra ventas pendientes.
+* **Conciliación de Transferencias (`lib/vision-comprobantes.ts`), sin conectar todavía:**
+  * Solo están el esquema de datos del comprobante y la comparación de su importe con una venta. Leer la imagen que manda el cliente está pendiente: hoy ninguna venta se marca como pagada sola.
 
