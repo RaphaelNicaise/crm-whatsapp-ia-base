@@ -1,5 +1,9 @@
-import postgres from "postgres";
-import { urlPostgres } from "./db";
+import type postgres from "postgres";
+import { crearClientePostgres, urlPostgres } from "./db";
+import { abrirLocal, carpetaLocal, cerrarLocal } from "./db/local";
+
+// La conexión de lib/bd.ts: el PostgreSQL de DATABASE_URL o SUPABASE_DB_URL y, solo en las pruebas
+// (BD_LOCAL), un Postgres embebido con su propia carpeta o en memoria.
 
 /** Lo que necesita bd.ts para leer y escribir, dentro o fuera de una transacción. */
 export interface Consultas {
@@ -14,40 +18,37 @@ export interface Conexion extends Consultas {
   cerrar(): Promise<void>;
 }
 
-export type MotorBd = { motor: "postgres"; url: string };
+export type MotorBd = { motor: "postgres"; url: string } | { motor: "pglite"; carpeta: string };
 
-const BIGINT = 20;
-
+/** BD_LOCAL gana siempre: las pruebas vacían la base de datos y nunca deben llegar a la de verdad. */
 export function queBaseDeDatos(env: Record<string, string | undefined> = process.env): MotorBd {
-  return { motor: "postgres", url: urlPostgres(env) };
+  const carpeta = carpetaLocal(env);
+  return carpeta ? { motor: "pglite", carpeta } : { motor: "postgres", url: urlPostgres(env) };
 }
 
 export async function conectar(): Promise<Conexion> {
-  const url = urlPostgres();
+  const motor = queBaseDeDatos();
+  return motor.motor === "pglite" ? conectarLocal(motor.carpeta) : conectarPostgres(motor.url);
+}
+
+async function conectarLocal(carpeta: string): Promise<Conexion> {
+  const local = abrirLocal(carpeta);
+  await local.waitReady;
+  const consultas = (q: Pick<typeof local, "query">): Consultas => ({
+    filas: async <T>(texto: string, parametros: unknown[] = []) => (await q.query<T>(texto, parametros)).rows,
+    ejecutar: async (texto, parametros = []) => (await q.query(texto, parametros)).affectedRows ?? 0,
+  });
+  return {
+    ...consultas(local),
+    transaccion: (trabajo) => local.transaction((tx) => trabajo(consultas(tx))),
+    cerrar: () => cerrarLocal(carpeta),
+  };
+}
+
+function conectarPostgres(url: string): Conexion {
   const preparadas = !/:6543\//.test(url);
   const opciones = (parametros: unknown[]) => ({ prepare: preparadas && parametros.length > 0 });
-  const ssl =
-    /sslmode=disable/i.test(url) ||
-    /@(localhost|127\.0\.0\.1|postgres|db|host\.docker\.internal)[:/]/.test(url)
-      ? false
-      : "require";
-
-  const sql = postgres(url, {
-    prepare: preparadas,
-    max: 5,
-    idle_timeout: 0,
-    connect_timeout: 10,
-    ssl,
-    types: {
-      milisegundos: {
-        to: BIGINT,
-        from: [BIGINT],
-        serialize: (x: number) => String(x),
-        parse: (x: string) => Number(x),
-      },
-    },
-    onnotice: () => {},
-  });
+  const sql = crearClientePostgres();
 
   const consultas = (s: postgres.Sql | postgres.TransactionSql): Consultas => ({
     filas: async <T>(texto: string, parametros: unknown[] = []) =>

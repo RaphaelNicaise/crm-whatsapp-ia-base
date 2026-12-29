@@ -3,5 +3,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname) } },
-  test: { env: { BD_LOCAL: "memoria" }, include: ["lib/**/*.test.ts"] },
+  test: {
+    // Cada archivo de pruebas tiene su propio Postgres en memoria. DATABASE_URL apunta a un puerto donde
+    // no hay nada: si una prueba quita BD_LOCAL, falla en vez de llegar a la base de datos de verdad.
+    env: { BD_LOCAL: "memoria", DATABASE_URL: "postgresql://pruebas:pruebas@127.0.0.1:1/pruebas" },
+    include: ["lib/**/*.test.ts"],
+    testTimeout: 15_000,
+  },
 });

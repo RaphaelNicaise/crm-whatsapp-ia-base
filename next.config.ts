@@ -8,10 +8,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   logging: { incomingRequests: false },
   images: { unoptimized: true },
-  // Los dos motores de la base de datos se cargan tal cual desde node_modules: PGlite trae su
-  // propio Postgres en WebAssembly y no se puede empaquetar. El túnel de ngrok es un módulo
-  // nativo y también se carga tal cual.
-  serverExternalPackages: ["postgres"],
+  // Los dos motores de la base de datos se cargan tal cual desde node_modules: PGlite (solo en las
+  // pruebas) trae su propio Postgres en WebAssembly y no se puede empaquetar.
+  serverExternalPackages: ["postgres", "@electric-sql/pglite"],
   turbopack: {
     rules: {
       "*.css": {
