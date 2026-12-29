@@ -27,6 +27,13 @@ interface ProductoMin {
   precio: number;
 }
 
+/** null si ha ido bien. Sin stock, la API rechaza la venta y hay que decirlo. */
+async function errorDe(r: Response): Promise<string | null> {
+  if (r.ok) return null;
+  const d = (await r.json().catch(() => null)) as { error?: string } | null;
+  return d?.error ?? "No se ha podido guardar el cambio";
+}
+
 const INPUT = `${ENTRADA} w-full`;
 
 const ETIQUETA_ESTADO: Record<Venta["estado"], { texto: string; clase: string }> = {
@@ -54,6 +61,7 @@ export function VistaVentas(): JSX.Element {
   const [estadoNuevo, setEstadoNuevo] = useState<Venta["estado"]>("pagada");
   const [notas, setNotas] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -103,7 +111,9 @@ export function VistaVentas(): JSX.Element {
           items: [{ productoId, cantidad: Number(cantidad) || 1 }],
         }),
       });
-      if (r.ok) {
+      const fallo = await errorDe(r);
+      setError(fallo);
+      if (!fallo) {
         setClienteNombre("");
         setCantidad("1");
         setNotas("");
@@ -116,16 +126,19 @@ export function VistaVentas(): JSX.Element {
   };
 
   const cambiarEstado = async (id: string, nuevoEstado: Venta["estado"]) => {
-    await fetch("/api/ventas", {
+    const r = await fetch("/api/ventas", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, estado: nuevoEstado }),
     });
+    setError(await errorDe(r));
     await cargar();
   };
 
   const borrar = async (id: string) => {
-    await fetch(`/api/ventas?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    // Sin el tipo JSON, el proxy rechaza cualquier escritura.
+    const r = await fetch(`/api/ventas?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" } });
+    setError(await errorDe(r));
     await cargar();
   };
 
@@ -182,6 +195,12 @@ export function VistaVentas(): JSX.Element {
           </span>
         </button>
       </div>
+
+      {error && (
+        <p role="alert" className="text-[13px] text-error-texto">
+          {error}
+        </p>
+      )}
 
       {/* Formulario nueva venta */}
       {mostrarForm && (

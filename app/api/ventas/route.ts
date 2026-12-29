@@ -3,9 +3,11 @@ import {
   actualizarEstadoVenta,
   crearVenta,
   eliminarVenta,
+  ErrorVenta,
   listarVentas,
   resumenVentas,
 } from "@/lib/db/repositorios/ventas.repo";
+import { logError } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -30,15 +32,23 @@ const esquemaEstado = z.object({
   estado: z.enum(["borrador", "pendiente_pago", "pagada", "cancelada"]),
 });
 
+/** Lo que se le puede contar a quien vende va tal cual; un fallo del sistema, solo al registro. */
+function respuestaError(error: unknown, generico: string): Response {
+  if (error instanceof ErrorVenta) return Response.json({ ok: false, error: error.message }, { status: 400 });
+  logError("en las ventas", error);
+  return Response.json({ ok: false, error: generico }, { status: 500 });
+}
+
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
+    const leadId = url.searchParams.get("leadId") ?? undefined;
     const buscar = url.searchParams.get("buscar") ?? undefined;
     const estado = url.searchParams.get("estado") ?? undefined;
     const metodoPago = url.searchParams.get("metodoPago") ?? undefined;
 
     const [lista, resumen] = await Promise.all([
-      listarVentas({ buscar, estado, metodoPago }),
+      listarVentas({ leadId, buscar, estado, metodoPago }),
       resumenVentas(),
     ]);
     return Response.json({ ok: true, ventas: lista, resumen });
@@ -60,10 +70,7 @@ export async function POST(request: Request) {
     const creada = await crearVenta(parsed.data);
     return Response.json({ ok: true, venta: creada }, { status: 201 });
   } catch (error) {
-    return Response.json(
-      { ok: false, error: error instanceof Error ? error.message : "Error al registrar venta" },
-      { status: 400 },
-    );
+    return respuestaError(error, "No se ha podido registrar la venta");
   }
 }
 
@@ -73,11 +80,15 @@ export async function PATCH(request: Request) {
   if (!parsed.success) {
     return Response.json({ ok: false, error: "Datos inválidos" }, { status: 400 });
   }
-  const actualizada = await actualizarEstadoVenta(parsed.data.id, parsed.data.estado);
-  if (!actualizada) {
-    return Response.json({ ok: false, error: "Venta no encontrada" }, { status: 404 });
+  try {
+    const actualizada = await actualizarEstadoVenta(parsed.data.id, parsed.data.estado);
+    if (!actualizada) {
+      return Response.json({ ok: false, error: "Venta no encontrada" }, { status: 404 });
+    }
+    return Response.json({ ok: true, venta: actualizada });
+  } catch (error) {
+    return respuestaError(error, "No se ha podido cambiar la venta");
   }
-  return Response.json({ ok: true, venta: actualizada });
 }
 
 export async function DELETE(request: Request) {

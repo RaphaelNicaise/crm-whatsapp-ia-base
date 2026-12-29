@@ -176,7 +176,8 @@ export function VistaProductos(): JSX.Element {
   const borrar = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm("¿Eliminar este producto del catálogo?")) return;
-    await fetch(`/api/productos?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    // Sin el tipo JSON, el proxy rechaza cualquier escritura.
+    await fetch(`/api/productos?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: { "Content-Type": "application/json" } });
     await cargar();
   };
 

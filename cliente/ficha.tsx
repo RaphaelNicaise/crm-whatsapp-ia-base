@@ -1019,7 +1019,7 @@ export function Ficha({ lead, ahora, refrescar, cerrar }: { lead: Lead; ahora: n
             <PrimerWhatsApp lead={lead} />
           </div>
           <Datos lead={lead} />
-          <WidgetVentaLead leadId={lead.id} />
+          <WidgetVentaLead leadId={lead.id} nombre={lead.nombre} />
           <Notas lead={lead} ahora={ahora} refrescar={refrescar} />
           <Historial lead={lead} />
         </>
