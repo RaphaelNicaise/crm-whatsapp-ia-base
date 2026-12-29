@@ -280,6 +280,13 @@ describe("modo servidor: sin sesión", () => {
       if (d.tipo === "respuesta") expect(JSON.parse(d.cuerpo)).toEqual({ ok: false, error: "Tienes que entrar con tu contraseña", codigo: "sesion" });
     }
   });
+  it("usuarios y su login piden la sesión del panel: nadie de fuera los lista, los crea ni prueba contraseñas", () => {
+    expect(sinSesion(pet({ ruta: "/api/usuarios" }))).toEqual(RESPUESTA_401);
+    expect(sinSesion(escritura({ ruta: "/api/usuarios" }))).toEqual(RESPUESTA_401);
+    expect(sinSesion(escritura({ ruta: "/api/usuarios/login" }))).toEqual(RESPUESTA_401);
+    expect(conSesion(escritura({ ruta: "/api/usuarios" }))).toEqual({ tipo: "pasa" });
+  });
+
   it("sin sesionValida es como sin sesión", () => {
     expect(decidirAcceso(pet({ ruta: "/api/leads", cookie: "x" }), { dominio: DOMINIO })).toEqual(RESPUESTA_401);
   });

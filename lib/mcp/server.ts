@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { huecosLibres } from "../agenda";
-import { leerReservas } from "../bd";
+import { guardarMutaciones, leerReservas } from "../bd";
 import { configuracionActiva } from "../configuracion-servidor";
 import { obtenerConsumoMesActual } from "../db/repositorios/consumo.repo";
 import {
@@ -14,7 +15,9 @@ import {
 import { crearProducto, listarProductos } from "../db/repositorios/productos.repo";
 import { listarUsuarios } from "../db/repositorios/usuarios.repo";
 import { crearVenta, listarVentas } from "../db/repositorios/ventas.repo";
+import { logError } from "../log";
 import { escribirAgente, rutaAgente } from "../perfil";
+import { unificarTelefono } from "../regional";
 import { enviarTexto } from "../whatsapp";
 
 /**
@@ -164,7 +167,9 @@ export function crearServidorMcp(): McpServer {
       telefono: z.string().min(6).describe("Número de teléfono en formato internacional sin +"),
       mensaje: z.string().min(1).max(4000).describe("Texto del mensaje a enviar"),
     },
-    async ({ telefono, mensaje }) => {
+    async ({ telefono: escrito, mensaje }) => {
+      // Como se guardan en la ficha: con «+34 612…» no se encontraría al cliente ni se vería su silencio.
+      const telefono = unificarTelefono(escrito.replace(/\D/g, "").replace(/^00/, ""));
       const encontrado = await buscarLeadPorTelefono(telefono);
       if (encontrado?.silenciadoEn) {
         return {
@@ -172,8 +177,24 @@ export function crearServidorMcp(): McpServer {
         };
       }
       const wamid = await enviarTexto(telefono, mensaje);
+      let nota = "";
+      if (encontrado) {
+        // En la conversación, como lo que se escribe a mano en el panel: si no, ni el equipo ni el asistente lo ven.
+        try {
+          await guardarMutaciones([
+            {
+              t: "mensaje",
+              leadId: encontrado.id,
+              mensaje: { id: wamid || `mcp-${randomUUID()}`, de: "agente", texto: mensaje, ts: Date.now(), manual: true, entrega: wamid ? "enviado" : undefined },
+            },
+          ]);
+        } catch (error) {
+          logError("al guardar un mensaje enviado por MCP", error);
+          nota = " No se ha podido guardar en la conversación: no lo envíes otra vez.";
+        }
+      }
       return {
-        content: [{ type: "text", text: `Mensaje enviado. ID Meta (wamid): ${wamid}` }],
+        content: [{ type: "text", text: `Mensaje enviado. ID Meta (wamid): ${wamid}.${nota}` }],
       };
     },
   );

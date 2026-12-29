@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../../app/api/mcp/route";
+import { guardarMutaciones, leerLead } from "../bd";
+import { crearLead } from "../negocio";
+import * as whatsapp from "../whatsapp";
 
 function peticionMcp(cuerpo: unknown, cabeceras: Record<string, string> = {}): Request {
   return new Request("http://localhost:8000/api/mcp", {
@@ -16,6 +19,7 @@ function peticionMcp(cuerpo: unknown, cabeceras: Record<string, string> = {}): R
 describe("/api/mcp", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it("devuelve 401 si MCP_TOKEN está configurado y falta Authorization o es inválido", async () => {
@@ -82,5 +86,26 @@ describe("/api/mcp", () => {
     ]) {
       expect(texto).toContain(tool);
     }
+  });
+
+  it("enviar_whatsapp lo deja en la conversación, y respeta el silencio aunque el teléfono venga con «+» y espacios", async () => {
+    const lead = crearLead({ telefono: "34612345678", perfilId: "p", perfilNombre: "P", nombre: "Ana", origen: "whatsapp" });
+    await guardarMutaciones([{ t: "lead", lead }]);
+    const enviar = vi.spyOn(whatsapp, "enviarTexto").mockResolvedValue("wamid.mcp-1");
+    const llamar = async () => {
+      const r = await POST(
+        peticionMcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "enviar_whatsapp", arguments: { telefono: "+34 612 345 678", mensaje: "Ya está listo" } } }),
+      );
+      return r.text();
+    };
+    expect(await llamar()).toContain("Mensaje enviado");
+    expect(enviar).toHaveBeenCalledWith("34612345678", "Ya está listo");
+    expect((await leerLead(lead.id))?.mensajes).toEqual([
+      expect.objectContaining({ id: "wamid.mcp-1", de: "agente", texto: "Ya está listo", manual: true, entrega: "enviado" }),
+    ]);
+
+    await guardarMutaciones([{ t: "silencio", leadId: lead.id, ts: Date.now() }]);
+    expect(await llamar()).toContain("no recibir más mensajes");
+    expect(enviar).toHaveBeenCalledTimes(1);
   });
 });
