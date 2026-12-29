@@ -266,8 +266,9 @@ async function calcularPuesta(): Promise<Puesta> {
   }
   const modelo = p.bd?.modelo ?? "claude-haiku-5-5";
 
-  let claude = !!env("ANTHROPIC_API_KEY");
-  if (claude) {
+  const otro = otroProveedor(modelo);
+  let claude = !!env(otro?.clave ?? "ANTHROPIC_API_KEY");
+  if (claude && !otro) {
     const r = sinEsperar("claude", claveClaude(modelo), preguntarClaude(modelo), vidaClaude);
     claude = !(r && !r.ok && r.error.codigo === "claude.clave");
   }
@@ -321,22 +322,35 @@ const CARACTER_MODELO: Record<IdModelo, string> = {
   "gemini-2.0-flash": "ultrarrápido",
 };
 
+/** Los modelos que no son de Claude: su clave ya se comprueba al pegarla en Ajustes → Tu asistente. */
+function otroProveedor(modelo: string): { nombre: string; clave: "OPENAI_API_KEY" | "GEMINI_API_KEY" } | null {
+  if (modelo.startsWith("gpt")) return { nombre: "OpenAI", clave: "OPENAI_API_KEY" };
+  if (modelo.startsWith("gemini")) return { nombre: "Google Gemini", clave: "GEMINI_API_KEY" };
+  return null;
+}
+
 function etiquetaModelo(modelo: IdModelo): string {
+  if (modelo === "gpt-4o-mini") return `GPT-4o Mini · ${CARACTER_MODELO[modelo]}`;
   const [marca, familia, ...version] = modelo.split("-");
   const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   return `${mayuscula(marca)} ${mayuscula(familia)} ${version.join(".")} · ${CARACTER_MODELO[modelo]}`;
 }
 
 async function filaClaude(config: ConfiguracionResuelta, refrescar: boolean): Promise<Fila> {
+  const modelo = modeloEfectivo(config.sistema, process.env.MODELO);
+  const contesta = `Contesta con ${(MODELOS as readonly string[]).includes(modelo) ? etiquetaModelo(modelo as IdModelo) : modelo}`;
+  const otro = otroProveedor(modelo);
+  if (otro) {
+    const suNombre = `${otro.nombre} (tu asistente)`;
+    // Sin botón: el paso de la puesta en marcha solo pide la clave de Claude.
+    if (!env(otro.clave)) return fila("claude", suNombre, "error", `Falta la clave de ${otro.nombre}: ponla en Ajustes → Tu asistente`);
+    return fila("claude", suNombre, "ok", contesta);
+  }
   const nombre = "Claude (tu asistente)";
   if (!env("ANTHROPIC_API_KEY")) return fila("claude", nombre, "error", "Falta la clave de Claude", arreglarPaso("claude"));
-  const modelo = modeloEfectivo(config.sistema, process.env.MODELO);
   const r = await comprobar("claude", claveClaude(modelo), preguntarClaude(modelo), vidaClaude, refrescar);
   if (r === TIEMPO) return fila("claude", nombre, "atencion", NO_SE_HA_PODIDO);
-  if (r.ok) {
-    const conocido = (MODELOS as readonly string[]).includes(modelo);
-    return fila("claude", nombre, "ok", conocido ? `Contesta con ${etiquetaModelo(modelo as IdModelo)}` : `Contesta con ${modelo}`);
-  }
+  if (r.ok) return fila("claude", nombre, "ok", contesta);
   const c = r.error.codigo;
   if (c === "claude.clave" || c === "claude.saldo") return fila("claude", nombre, "error", frase(r.error), arreglarPaso("claude"));
   if (c === "claude.modelo") return fila("claude", nombre, "error", frase(r.error));

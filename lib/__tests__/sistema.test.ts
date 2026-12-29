@@ -62,7 +62,7 @@ const SECRETOS: Record<string, string> = {
   WEBHOOK_VERIFY_TOKEN: "verifica-secreta-777",
   GEMINI_API_KEY: "AIza-clave-de-voz-secreta",
 };
-const OTRAS = ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "GRAPH_BASE_URL", "TRANSCRIPCION_BASE_URL", "TRANSCRIPCION_MODELO", "BD_LOCAL", "SUPABASE_DB_URL", "NOMBRE_NEGOCIO", "MODELO", "TELEFONO_COMERCIAL", "GROQ_API_KEY", "OPENAI_API_KEY"];
+const OTRAS = ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "GRAPH_BASE_URL", "TRANSCRIPCION_BASE_URL", "TRANSCRIPCION_MODELO", "BD_LOCAL", "DATABASE_URL", "SUPABASE_DB_URL", "NOMBRE_NEGOCIO", "MODELO", "TELEFONO_COMERCIAL", "GROQ_API_KEY", "OPENAI_API_KEY"];
 const GUARDADAS = Object.fromEntries([...Object.keys(SECRETOS), ...OTRAS].map((n) => [n, process.env[n]]));
 
 const APP = "1234567890";
@@ -316,6 +316,26 @@ describe("estadoConexiones", () => {
       config = configuracionPorDefecto();
       config.sistema.asistente.modelo = "claude-sonnet-5-5";
       expect(filaDe(await estadoConexiones(), "claude")?.detalle).toBe("Contesta con Claude Sonnet 5.5 · más cuidadoso");
+    });
+
+    it("con un modelo de otro proveedor mira la clave de ese proveedor, no la de Claude", async () => {
+      delete process.env.ANTHROPIC_API_KEY;
+      config.sistema.asistente.modelo = "gpt-4o-mini";
+      expect(filaDe(await estadoConexiones(), "claude")).toEqual({
+        id: "claude",
+        nombre: "OpenAI (tu asistente)",
+        estado: "error",
+        detalle: "Falta la clave de OpenAI: ponla en Ajustes → Tu asistente",
+      });
+      expect((await estadoPuesta()).claude).toBe(false);
+      olvidar();
+      process.env.OPENAI_API_KEY = "sk-clave-de-openai-secreta";
+      expect(filaDe(await estadoConexiones(), "claude")).toMatchObject({ estado: "ok", detalle: "Contesta con GPT-4o Mini · equilibrado" });
+      expect((await estadoPuesta()).claude).toBe(true);
+      olvidar();
+      config.sistema.asistente.modelo = "gemini-2.0-flash";
+      expect(filaDe(await estadoConexiones(), "claude")).toMatchObject({ nombre: "Google Gemini (tu asistente)", detalle: "Contesta con Gemini 2.0 flash · ultrarrápido" });
+      expect(claves.comprobarClaveClaude).not.toHaveBeenCalled();
     });
 
     it("una comprobación que se cuelga no para a las demás", async () => {
@@ -937,7 +957,7 @@ describe("rutas", () => {
     expect(bd.guardarMutaciones).not.toHaveBeenCalled();
   });
 
-  it("modelo: 400 fuera de la lista, 401, 404 y 502", async () => {
+  it("modelo: 400 fuera de la lista; si la clave falla, avisa sin impedir el cambio", async () => {
     const fuera = await postModelo(peticion("/api/asistente/modelo", { modelo: "gpt-5" }));
     expect(fuera.status).toBe(400);
     expect(await fuera.json()).toEqual({ ok: false, error: "Elige un modelo válido" });
@@ -945,19 +965,11 @@ describe("rutas", () => {
     expect(await (await postModelo(peticion("/api/asistente/modelo", { modelo: "claude-sonnet-5-5" }))).json()).toEqual({ ok: true });
     expect(claves.comprobarClaveClaude).toHaveBeenCalledWith(undefined, "claude-sonnet-5-5");
 
-    const casos: [CodigoError, number][] = [
-      ["claude.clave", 401],
-      ["claude.modelo", 404],
-      ["claude.saldo", 502],
-      ["claude.ocupado", 502],
-      ["red", 502],
-    ];
-    for (const [codigo, status] of casos) {
+    for (const codigo of ["claude.clave", "claude.modelo", "claude.saldo", "claude.ocupado", "red"] satisfies CodigoError[]) {
       vi.mocked(claves.comprobarClaveClaude).mockResolvedValue(falloClaude(codigo));
       const r = await postModelo(peticion("/api/asistente/modelo", { modelo: "claude-haiku-5-5" }));
-      expect(r.status).toBe(status);
-      const e = explicar(codigo);
-      expect(await r.json()).toEqual({ ok: false, error: `${e.titulo}. ${e.solucion}`, codigo });
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ ok: false, error: explicar(codigo).titulo, faltaClave: true });
     }
   });
 
