@@ -9,6 +9,9 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 
+// Todas las tablas llevan RLS y ninguna política, igual que en lib/bd.ts: la API pública de Supabase no
+// puede leer nada. Sin .enableRLS() aquí, `pnpm db:push` se la quitaría.
+
 /**
  * Tabla: usuarios
  * Operadores y administradores del CRM (soporte multi-usuario y asignación de leads).
@@ -21,7 +24,7 @@ export const usuarios = pgTable("usuarios", {
   rol: text("rol").notNull().default("operador"), // 'admin' | 'operador'
   activo: boolean("activo").notNull().default(true),
   creadoEn: bigint("creado_en", { mode: "number" }).notNull(),
-});
+}).enableRLS();
 
 /**
  * Tabla: leads
@@ -57,7 +60,7 @@ export const leads = pgTable("leads", {
   motivoCierre: text("motivo_cierre"),
   vueltaVistaEn: bigint("vuelta_vista_en", { mode: "number" }),
   asignadoA: text("asignado_a").references(() => usuarios.id, { onDelete: "set null" }),
-});
+}).enableRLS();
 
 /**
  * Tabla: mensajes
@@ -86,7 +89,7 @@ export const mensajes = pgTable(
     index("mensajes_por_lead").on(table.leadId, table.orden),
     index("mensajes_por_id").on(table.id),
   ],
-);
+).enableRLS();
 
 /**
  * Tabla: visitas (citas / turnos)
@@ -102,7 +105,7 @@ export const visitas = pgTable("visitas", {
   nombre: text("nombre").notNull(),
   perfilNombre: text("perfil_nombre").notNull(),
   prueba: boolean("prueba").notNull(),
-});
+}).enableRLS();
 
 /**
  * Tabla: notas
@@ -115,7 +118,7 @@ export const notas = pgTable("notas", {
     .references(() => leads.id, { onDelete: "cascade" }),
   texto: text("texto").notNull(),
   ts: bigint("ts", { mode: "number" }).notNull(),
-});
+}).enableRLS();
 
 /**
  * Tabla: tareas
@@ -130,7 +133,7 @@ export const tareas = pgTable("tareas", {
   vence: text("vence"),
   hecha: boolean("hecha").notNull().default(false),
   ts: bigint("ts", { mode: "number" }).notNull(),
-});
+}).enableRLS();
 
 /**
  * Tabla: actividad
@@ -143,7 +146,7 @@ export const actividad = pgTable("actividad", {
     .references(() => leads.id, { onDelete: "cascade" }),
   texto: text("texto").notNull(),
   ts: bigint("ts", { mode: "number" }).notNull(),
-});
+}).enableRLS();
 
 /**
  * Tabla: proyectos
@@ -158,7 +161,7 @@ export const proyectos = pgTable("proyectos", {
   avance: integer("avance").notNull(),
   descripcion: text("descripcion").notNull(),
   leadId: text("lead_id").references(() => leads.id, { onDelete: "set null" }),
-});
+}).enableRLS();
 
 /**
  * Tabla: mensajes_procesados
@@ -166,7 +169,7 @@ export const proyectos = pgTable("proyectos", {
  */
 export const mensajesProcesados = pgTable("mensajes_procesados", {
   wamid: text("wamid").primaryKey(),
-});
+}).enableRLS();
 
 /**
  * Tabla: ajustes
@@ -179,7 +182,7 @@ export const ajustes = pgTable("ajustes", {
   logos: jsonb("logos").notNull().default({}),
   ejemplosDe: text("ejemplos_de"),
   instrucciones: jsonb("instrucciones").notNull().default({}),
-});
+}).enableRLS();
 
 /**
  * Tabla: consumo_ia
@@ -194,7 +197,7 @@ export const consumoIa = pgTable("consumo_ia", {
   tokensSalida: integer("tokens_salida").notNull(),
   costoUsd: text("costo_usd").notNull(),
   creadoEn: bigint("creado_en", { mode: "number" }).notNull(),
-});
+}).enableRLS();
 
 // Tipos inferidos por Drizzle
 export type ConsumoIaModel = typeof consumoIa.$inferSelect;
@@ -233,7 +236,7 @@ export const productos = pgTable("productos", {
   activo: boolean("activo").notNull().default(true),
   creadoEn: bigint("creado_en", { mode: "number" }).notNull(),
   actualizadoEn: bigint("actualizado_en", { mode: "number" }).notNull(),
-});
+}).enableRLS();
 
 /**
  * Tabla: ventas
@@ -251,7 +254,7 @@ export const ventas = pgTable("ventas", {
   comprobanteUrl: text("comprobante_url"),
   creadoEn: bigint("creado_en", { mode: "number" }).notNull(),
   pagadoEn: bigint("pagado_en", { mode: "number" }),
-});
+}).enableRLS();
 
 /**
  * Tabla: lineas_venta
@@ -268,7 +271,7 @@ export const lineasVenta = pgTable("lineas_venta", {
   cantidad: integer("cantidad").notNull().default(1),
   precioUnitario: integer("precio_unitario").notNull(),
   subtotal: integer("subtotal").notNull(),
-});
+}).enableRLS();
 
 export type ProductoModel = typeof productos.$inferSelect;
 export type NuevoProductoModel = typeof productos.$inferInsert;

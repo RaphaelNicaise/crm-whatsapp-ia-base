@@ -191,6 +191,16 @@ const ESQUEMA = [
     creado_en bigint NOT NULL,
     pagado_en bigint
   )`,
+  // Una versión de prueba creó «ventas» sin estas columnas, con el cliente obligatorio y borrándose con él.
+  "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS cliente_nombre text NOT NULL DEFAULT 'Cliente directo'",
+  "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS metodo_pago text NOT NULL DEFAULT 'efectivo'",
+  "ALTER TABLE ventas ALTER COLUMN lead_id DROP NOT NULL",
+  `DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ventas_lead_id_fkey' AND conrelid = 'ventas'::regclass AND confdeltype <> 'n') THEN
+      ALTER TABLE ventas DROP CONSTRAINT ventas_lead_id_fkey;
+      ALTER TABLE ventas ADD CONSTRAINT ventas_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL;
+    END IF;
+  END $$`,
   `CREATE TABLE IF NOT EXISTS lineas_venta (
     id text PRIMARY KEY,
     venta_id text NOT NULL REFERENCES ventas(id) ON DELETE CASCADE,
@@ -201,7 +211,7 @@ const ESQUEMA = [
   )`,
   // Con RLS y sin políticas, la API pública de Supabase no puede leer ni escribir nada: hay
   // teléfonos y conversaciones reales. Solo entra el servidor, con la cadena de conexión.
-  ...["leads", "mensajes", "visitas", "notas", "tareas", "actividad", "proyectos", "mensajes_procesados", "ajustes"].map(
+  ...["leads", "mensajes", "visitas", "notas", "tareas", "actividad", "proyectos", "mensajes_procesados", "ajustes", "usuarios", "consumo_ia", "productos", "ventas", "lineas_venta"].map(
     (tabla) => `ALTER TABLE ${tabla} ENABLE ROW LEVEL SECURITY`,
   ),
 ];
